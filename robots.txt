@@ -1,0 +1,4 @@
+# Гуглобот, заходи, разувайся.
+User-agent: *
+Allow: /
+Sitemap: https://topplayer254.github.io/sitemap.xml
