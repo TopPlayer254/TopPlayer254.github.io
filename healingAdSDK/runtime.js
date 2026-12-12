@@ -23,312 +23,82 @@ const testCreative = {
   description: 'Мятный тестовый баннер с двумя листьями. Внизу псевдо-ошибка: TypeError: adRevenue is undefined at /opt/healingAdSDK/src/core/renderer.ts:1328:19.'
 };
 
-const cache = new Map();
-const dismissed = new Set();
-let lastReader = null;
-let fullRoot = null;
-let plan = null;
 
-const randint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-const pickCreative = () => Math.random() < 0.2 ? testCreative : creatives[randint(0, creatives.length - 1)];
-const createEl = (tag, cls, text) => {
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  if (text !== undefined) el.textContent = text;
-  return el;
-};
-
-const style = document.createElement('style');
-style.textContent = `
-.healing-slot,
-.healing-slot *{
-  box-sizing:border-box;
-}
-.healing-slot{
-  --ad-bg:#ffffff;
-  --ad-fg:#0f172a;
-  --ad-soft:#5b6b82;
-  --ad-ui:rgba(255,255,255,.82);
-  --ad-ui-hover:rgba(255,255,255,.96);
-  --ad-shadow:0 12px 30px rgba(44,73,119,.10),0 2px 8px rgba(44,73,119,.08);
-  --ad-radius:22px;
-  --ad-spinner:#60a5fa;
-  position:relative;
-  display:block;
-  width:100%;
-  min-width:0;
-  margin:24px 0;
-  text-align:left;
-  font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Rounded","SF Pro Text","Inter","Segoe UI",system-ui,sans-serif;
-  color:var(--ad-fg);
-  color-scheme:light;
-}
-.cover .healing-slot{
-  align-self:stretch;
-  max-width:100%;
-  margin:20px 0 6px;
-}
-.healing-frame{
-  position:relative;
-  overflow:hidden;
-  border-radius:var(--ad-radius);
-  background:var(--ad-bg);
-  aspect-ratio:2/1;
-  box-shadow:var(--ad-shadow);
-}
-.healing-media{
-  display:block;
-  width:100%;
-  height:100%;
-  text-decoration:none !important;
-  background:#fff;
-}
-.healing-image-wrap{
-  position:relative;
-  width:100%;
-  height:100%;
-  background:#fff;
-}
-.healing-spinner{
-  position:absolute;
-  inset:50% auto auto 50%;
-  width:28px;
-  height:28px;
-  margin:-14px 0 0 -14px;
-  border-radius:999px;
-  border:3px solid rgba(96,165,250,.20);
-  border-top-color:var(--ad-spinner);
-  animation:healing-spin .9s linear infinite;
-}
-.healing-image{
-  width:100%;
-  height:100%;
-  object-fit:contain;
-  display:block;
-  border:0;
-  position:relative;
-  z-index:1;
-  opacity:0;
-  transition:opacity .18s ease;
-  background:#fff;
-}
-.healing-image.is-ready{
-  opacity:1;
-}
-.healing-missing{
-  position:absolute;
-  inset:0;
-  display:grid;
-  place-items:center;
-  padding:32px;
-  color:#64748b;
-  text-align:center;
-  font:12px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Rounded","SF Pro Text","Inter","Segoe UI",system-ui,sans-serif;
-  background:#fff;
-  z-index:1;
-}
-.healing-controls{
-  position:absolute;
-  top:10px;
-  left:10px;
-  right:10px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  z-index:3;
-  pointer-events:none;
-}
-.healing-controls > *{
-  pointer-events:auto;
-}
-.healing-menu{
-  position:relative;
-}
-.healing-menu > summary,
-.healing-close{
-  appearance:none;
-  -webkit-appearance:none;
-  width:32px;
-  height:32px;
-  padding:0;
-  border:0;
-  border-radius:999px;
-  display:grid;
-  place-items:center;
-  background:var(--ad-ui);
-  backdrop-filter:blur(8px);
-  color:#334155;
-  cursor:pointer;
-  font:15px/1 -apple-system,BlinkMacSystemFont,"SF Pro Rounded","SF Pro Text","Inter","Segoe UI",system-ui,sans-serif;
-  box-shadow:0 4px 16px rgba(15,23,42,.10);
-}
-.healing-menu > summary:hover,
-.healing-close:hover{
-  background:var(--ad-ui-hover);
-}
-.healing-menu > summary::-webkit-details-marker{
-  display:none;
-}
-.healing-menu-panel{
-  position:absolute;
-  top:38px;
-  left:0;
-  min-width:220px;
-  max-width:min(260px,72vw);
-  padding:6px;
-  border-radius:14px;
-  background:rgba(255,255,255,.98);
-  box-shadow:0 14px 36px rgba(15,23,42,.14),0 2px 8px rgba(15,23,42,.08);
-  opacity:0;
-  transform:translateY(-4px);
-  pointer-events:none;
-}
-.healing-menu[open] .healing-menu-panel{
-  opacity:1;
-  transform:translateY(0);
-  pointer-events:auto;
-  animation:healing-fade .16s ease;
-}
-.healing-menu-link{
-  display:block;
-  width:100%;
-  border:0;
-  border-radius:10px;
-  padding:9px 10px;
-  text-decoration:none;
-  color:#0f172a;
-  background:transparent;
-  font:12px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Rounded","SF Pro Text","Inter","Segoe UI",system-ui,sans-serif;
-}
-.healing-menu-link:hover,
-.healing-menu-link:focus-visible{
-  background:#f1f5f9;
-  outline:none;
-}
-.healing-crawl-only{
-  position:absolute !important;
-  width:1px !important;
-  height:1px !important;
-  margin:-1px !important;
-  padding:0 !important;
-  overflow:hidden !important;
-  clip:rect(0 0 0 0) !important;
-  clip-path:inset(50%) !important;
-  border:0 !important;
-  white-space:nowrap !important;
-}
-@keyframes healing-spin{
-  to{transform:rotate(360deg)}
-}
-@keyframes healing-fade{
-  from{opacity:0;transform:translateY(-4px)}
-  to{opacity:1;transform:translateY(0)}
-}
-@media print{
-  .healing-slot{display:none !important}
-}
-`;
-document.head.append(style);
-
-function getState(key){
-  if (!cache.has(key)) {
-    cache.set(key, {
-      item: pickCreative(),
-      attempts: randint(3, 6),
-      clicks: 0
-    });
-  }
-  return cache.get(key);
-}
-
-function closeMenus(except){
-  document.querySelectorAll('.healing-menu[open]').forEach(menu => {
-    if (menu !== except) menu.open = false;
-  });
-}
-
+/* Квардовский согласовал рекламный бюджет, но не согласовал радиус кнопок. */
+const cache=new Map(), dismissed=new Set();
+let plan=null,lastReader=null,fullRoot=null,toastTimer;
+const randint=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const createEl=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
+const style=createEl('style');
+style.textContent=[
+'.healing-slot,.healing-slot *{box-sizing:border-box}',
+'.healing-slot{position:relative;display:block;width:100%;min-width:0;margin:24px 0;text-align:left;text-indent:0;color:#172033;color-scheme:light;font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;isolation:isolate}',
+'.cover .healing-slot{align-self:stretch;margin:20px 0 6px}',
+'.healing-frame{position:relative;overflow:hidden;width:100%;aspect-ratio:2/1;border-radius:22px;background:#fff;border:0;box-shadow:0 4px 16px #14233c12}',
+'.healing-media,.healing-image-wrap{display:block;position:relative;width:100%;height:100%;background:#fff;text-decoration:none!important}',
+'.healing-image{display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .18s ease;border:0}',
+'.healing-image.is-ready{opacity:1}',
+'.healing-spinner{position:absolute;top:50%;left:50%;width:26px;height:26px;margin:-13px;border:3px solid #e3efff;border-top-color:#3895fa;border-radius:50%;animation:healing-spin .75s linear infinite}',
+'.healing-missing{position:absolute;inset:0;display:grid;place-items:center;color:#64748b;padding:30px;text-align:center;font:12px/1.4 system-ui,sans-serif}',
+'.healing-controls{position:absolute;z-index:3;top:8px;left:8px;right:8px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;height:26px}',
+'.healing-controls>*{pointer-events:auto}',
+'.healing-slot button.healing-icon{appearance:none;-webkit-appearance:none;display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;margin:0;border:0!important;border-radius:50%!important;background:rgba(255,255,255,.76);color:#26344a;box-shadow:none;backdrop-filter:blur(8px);cursor:pointer;line-height:1;transition:background .15s,transform .15s}',
+'.healing-slot button.healing-icon:hover{background:#fff}',
+'.healing-slot button.healing-icon:active{transform:scale(.92)}',
+'.healing-icon svg{display:block;width:15px;height:15px;pointer-events:none}',
+'.healing-menu-panel{position:absolute;z-index:5;top:40px;left:8px;width:max-content;max-width:calc(100% - 16px);padding:5px;background:#fff;border-radius:12px;box-shadow:0 8px 26px #14233c24;opacity:0;transform:translateY(-5px) scale(.98);visibility:hidden;pointer-events:none;transition:opacity .16s,transform .16s,visibility .16s}',
+'.healing-menu-panel.is-open{opacity:1;transform:none;visibility:visible;pointer-events:auto}',
+'.healing-slot .healing-menu-panel button{display:block;width:100%;padding:8px 10px;margin:0;border:0;border-radius:8px;background:transparent;color:#172033;font:12px/1.35 system-ui,sans-serif;text-align:left;cursor:pointer}',
+'.healing-slot .healing-menu-panel button:hover{background:#edf3fa}',
+'.healing-carousel-controls{position:absolute;z-index:2;top:50%;left:8px;right:8px;transform:translateY(-50%);display:flex;justify-content:space-between;pointer-events:none}',
+'.healing-carousel-controls button{pointer-events:auto}',
+'.healing-dots{display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0 0;height:12px;line-height:1}',
+'.healing-slot .healing-dot{display:block;flex:none;width:7px;height:7px;min-width:0;padding:0;border:0;border-radius:99px;background:#b9c5d4;cursor:pointer;transition:width .16s,background .16s}',
+'.healing-slot .healing-dot[aria-current=true]{width:17px;background:#478ee8}',
+'.healing-toast{position:fixed;z-index:9999;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:calc(100vw - 28px);padding:12px 18px;border:0;border-radius:16px;background:#fff;color:#172033;box-shadow:0 8px 30px #14233c33;font:14px/1.4 system-ui,sans-serif;color-scheme:light;pointer-events:none;animation:healing-toast-in .18s ease}',
+'@keyframes healing-spin{to{transform:rotate(360deg)}}',
+'@keyframes healing-toast-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}',
+'@media(prefers-reduced-motion:reduce){.healing-slot *,.healing-toast{transition:none!important;animation-duration:0s!important}}',
+'@media print{.healing-slot,.healing-toast{display:none!important}}'
+].join('\n');document.head.append(style);
+function toast(msg){let n=document.querySelector('.healing-toast');if(!n){n=createEl('div','healing-toast');n.setAttribute('role','status');document.body.append(n)}n.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.remove(),3200)}
+// 30% — рекламная сеть решила, что одной рекламы маловато. 80/20 на каждый выбор, без дублей.
+function getState(key){if(!cache.has(key)){const count=Math.random()<.3?randint(2,4):1,items=[];for(let j=0;j<count;j++){const remaining=creatives.filter(x=>!items.includes(x));items.push(Math.random()<.2&&!items.includes(testCreative)?testCreative:remaining[randint(0,remaining.length-1)])}cache.set(key,{items,index:0,attempts:randint(3,6),clicks:0})}return cache.get(key)}
+const paths={info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/>',close:'<path d="m7 7 10 10M17 7 7 17"/>',left:'<path d="m14 6-6 6 6 6"/>',right:'<path d="m10 6 6 6-6 6"/>'};
+function icon(kind,label){const b=createEl('button','healing-icon');b.type='button';b.setAttribute('aria-label',label);b.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[kind]+'</svg>';return b}
+function closeMenus(except){document.querySelectorAll('.healing-menu-panel.is-open').forEach(n=>{if(n!==except){n.classList.remove('is-open');n.closest('.healing-frame')?.querySelector('[aria-expanded=true]')?.setAttribute('aria-expanded','false')}})}
 function createSlot(key){
-  if (dismissed.has(key)) return null;
-  const state = getState(key);
-  const item = state.item;
-
-  const slot = createEl('figure', 'healing-slot');
-  slot.setAttribute('aria-label', 'Сатирический рекламный баннер');
-  slot.dataset.healingSlot = key;
-
-  const crawlText = createEl('div', 'healing-crawl-only', `${item.title}. ${item.description}`);
-  crawlText.setAttribute('data-healing-description', 'true');
-  slot.append(crawlText);
-
-  const frame = createEl('div', 'healing-frame');
-  const media = item.url ? createEl('a', 'healing-media') : createEl('div', 'healing-media');
-  if (item.url) {
-    media.href = item.url;
-    media.target = '_blank';
-    media.rel = 'noopener noreferrer';
-    media.setAttribute('aria-label', `Открыть внешнюю ссылку: ${item.title}`);
-  }
-
-  const wrap = createEl('div', 'healing-image-wrap');
-  const spinner = createEl('span', 'healing-spinner');
-  spinner.setAttribute('aria-hidden', 'true');
-
-  const img = createEl('img', 'healing-image');
-  img.alt = `${item.title}. ${item.description}`;
-  img.width = 1280;
-  img.height = 640;
-  img.loading = key === 'cover' ? 'eager' : 'lazy';
-  img.decoding = 'async';
-  img.src = new URL(item.file, base).href;
-  img.addEventListener('load', () => {
-    spinner.remove();
-    img.classList.add('is-ready');
-  }, { once: true });
-  img.addEventListener('error', () => {
-    spinner.remove();
-    wrap.append(createEl('span', 'healing-missing', `Баннер временно не загрузился. Проверь наличие файла ${item.file}.`));
-  }, { once: true });
-
-  wrap.append(spinner, img);
-  media.append(wrap);
-  frame.append(media);
-
-  const controls = createEl('div', 'healing-controls');
-  const menu = createEl('details', 'healing-menu');
-  const summary = createEl('summary', '', 'i');
-  summary.setAttribute('aria-label', 'Информация о рекламе');
-  menu.append(summary);
-
-  const panel = createEl('div', 'healing-menu-panel');
-  const why = createEl('a', 'healing-menu-link', 'Почему я вижу эту рекламу?');
-  why.href = privacyUrl.href + '#why';
-  const complain = createEl('a', 'healing-menu-link', 'Пожаловаться');
-  complain.href = privacyUrl.href + '#complaint';
-  panel.append(why, complain);
-  menu.append(panel);
-
-  menu.addEventListener('toggle', () => {
-    if (menu.open) closeMenus(menu);
-  });
-
-  const close = createEl('button', 'healing-close', '×');
-  close.type = 'button';
-  close.setAttribute('aria-label', 'Закрыть рекламу');
-  close.addEventListener('click', (event) => {
-    state.clicks += 1;
-    if (event.detail === 0 || state.clicks >= state.attempts) {
-      dismissed.add(key);
-      slot.remove();
-    }
-  });
-
-  controls.append(menu, close);
-  frame.append(controls);
-  slot.append(frame);
-  return slot;
+ if(dismissed.has(key))return null;
+ const st=getState(key),slot=createEl('figure','healing-slot'),frame=createEl('div','healing-frame');
+ slot.dataset.healingSlot=key;slot.setAttribute('aria-label','Реклама');slot.append(frame);
+ const content=createEl('div','healing-image-wrap');frame.append(content);
+ const controls=createEl('div','healing-controls'),info=icon('info','Информация о рекламе'),close=icon('close','Закрыть рекламу');
+ info.setAttribute('aria-expanded','false');controls.append(info,close);frame.append(controls);
+ const panel=createEl('div','healing-menu-panel');frame.append(panel);
+ function setMenu(open){panel.classList.toggle('is-open',open);info.setAttribute('aria-expanded',String(open))}
+ info.onclick=()=>{const open=!panel.classList.contains('is-open');closeMenus(panel);setMenu(open)};
+ for(const [label,msg] of [['Почему я вижу эту рекламу?','Потому что мне отстегнули лавеху.'],['Пожаловаться','Поплачь школьник']]){const b=createEl('button','',label);b.type='button';b.onclick=()=>{setMenu(false);toast(msg)};panel.append(b)}
+ close.onclick=e=>{st.clicks++;if(e.detail===0||st.clicks>=st.attempts){dismissed.add(key);slot.remove()}};
+ let dots=[];
+ function show(){
+  const item=st.items[st.index];content.replaceChildren();setMenu(false);
+  const media=createEl(item.url?'a':'div','healing-media');if(item.url){media.href=item.url;media.target='_blank';media.rel='noopener noreferrer';media.setAttribute('aria-label','Открыть YouTube-канал HWaW')}
+  const spin=createEl('span','healing-spinner');spin.setAttribute('aria-hidden','true');const img=createEl('img','healing-image');
+  img.alt=item.title+'. '+item.description;img.width=1280;img.height=640;img.loading=key==='cover'?'eager':'lazy';img.decoding='async';
+  img.addEventListener('load',()=>{spin.remove();img.classList.add('is-ready')},{once:true});
+  img.addEventListener('error',()=>{spin.remove();img.remove();media.append(createEl('span','healing-missing','Не удалось загрузить изображение.'))},{once:true});
+  media.append(spin,img);content.append(media);img.src=new URL(item.file,base).href;
+  dots.forEach((b,i)=>b.setAttribute('aria-current',String(i===st.index)));
+ }
+ function move(n){st.index=(n+st.items.length)%st.items.length;show()}
+ if(st.items.length>1){
+  const nav=createEl('div','healing-carousel-controls'),prev=icon('left','Предыдущий баннер'),next=icon('right','Следующий баннер');prev.onclick=()=>move(st.index-1);next.onclick=()=>move(st.index+1);nav.append(prev,next);frame.append(nav);
+  const row=createEl('div','healing-dots');st.items.forEach((item,i)=>{const b=createEl('button','healing-dot');b.type='button';b.setAttribute('aria-label','Баннер '+(i+1)+' из '+st.items.length);b.onclick=()=>move(i);row.append(b);dots.push(b)});slot.append(row);
+  let start=null;frame.addEventListener('touchstart',e=>{if(e.touches.length===1)start=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});frame.addEventListener('touchend',e=>{if(!start)return;const t=e.changedTouches[0],dx=t.clientX-start[0],dy=t.clientY-start[1];start=null;if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)*1.5){e.stopPropagation();move(st.index+(dx<0?1:-1))}},{passive:true});
+  slot.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.stopPropagation();e.preventDefault();move(st.index+(e.key==='ArrowRight'?1:-1))}})
+ }
+ show();return slot
 }
-
 function putAfter(node, key){
   const slot = createSlot(key);
   if (slot) node.after(slot);
@@ -393,19 +163,8 @@ function mountFull(root){
   });
 }
 
-document.addEventListener('click', event => {
-  document.querySelectorAll('.healing-menu[open]').forEach(menu => {
-    if (!menu.contains(event.target)) menu.open = false;
-  });
-});
 
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') {
-    document.querySelectorAll('.healing-menu[open]').forEach(menu => {
-      menu.open = false;
-    });
-  }
-});
-
-window.healingAdSDK = { renderReader, mountFull };
+document.addEventListener('click',e=>{if(!e.target.closest('.healing-menu-panel')&&!e.target.closest('.healing-controls'))closeMenus()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus()});
+window.healingAdSDK={renderReader,mountFull};
 })();
