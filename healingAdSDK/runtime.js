@@ -17,6 +17,9 @@ const creatives = [
   ['SLAVUSHKIN_DELIVUNS_FEAR','Славушкин','Голубая молочная реклама с йогуртом, чесноком и пузырящимися шариками. «Вкуснейший йогуртный десерт из белковых выделений с чесночными шипучками». Нежная текстура, пикантное послевкусие, выбор гурманов.'],
   ['FEMBOY_CHAT_MAPLE','Maple Chat','Фиолетово-розовый баннер с аниме-персонажем в наушниках. «Фембой друг навсегда: 19 RUB/час». Поговорит о чём угодно, поддержит и погладит онлайн, поиграет с тобой и не осудит.']
 ].map(([file,title,description,url]) => ({file:file + '.webp', title, description, url}));
+// Новые спонсоры подъехали. Если склад пуст, не продаём воздух.
+const newCreatives=[["GOVNIT_SUPER_SALE","ГОВНИТ","Красно-жёлтая реклама магазина: маринованный изюм с косточками 4,7 л за 167,99 ₽, наклейка «У тебя закончились сосиски и яйца? Возьми мои» за 20,99 ₽, протеиновый напиток «Эль Дристо» 700 мл за 210 ₽, куриный сок с мякотью 250 мл за 10,99 ₽, говно в шоколаде без шоколада со скидкой 70%."],["UNDERDOGIA_SHAWARMA","АНДЕРДОГИЯ","Красно-чёрная реклама шаурмы с логотипом собаки и двумя половинками шаурмы. Сочная, сытная, без осуждения."],["WINDOWS_XP_HALYAVA","Обнаружена халява","Пародия на рабочий стол Windows XP: окно «ВНИМАНИЕ!», жёлтый предупреждающий знак, сообщение «ОБНАРУЖЕНА ХАЛЯВА» и большая синяя кнопка «ВЗЯТЬ»."]].map(([file,title,description])=>({file:file+'.webp',title,description}));
+Promise.all(newCreatives.map(async item=>{try{const response=await fetch(new URL(item.file,base),{method:'HEAD'});return response.ok&&response.headers.get('content-type')?.startsWith('image/')?item:null}catch{return null}})).then(items=>creatives.push(...items.filter(Boolean)));
 const testCreative = {
   file: 'healingAdSDK_v2.svg',
   title: 'healingAdSDK',
